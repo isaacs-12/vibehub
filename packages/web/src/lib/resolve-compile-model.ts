@@ -28,7 +28,7 @@ export async function resolveCompileModel(userId: string | null): Promise<Resolv
   try {
     const { db } = await import('./db/client');
     const { userModelPreferences, userApiKeys } = await import('./db/schema');
-    const { eq } = await import('drizzle-orm');
+    const { eq, and } = await import('drizzle-orm');
 
     // Get user's preferred model (generation + optional fast/validation model)
     const [prefs] = await db.select().from(userModelPreferences).where(eq(userModelPreferences.userId, userId)).limit(1);
@@ -39,7 +39,21 @@ export async function resolveCompileModel(userId: string | null): Promise<Resolv
     const keys = await db.select().from(userApiKeys).where(eq(userApiKeys.userId, userId));
     const userKeys: Partial<Record<Provider, string>> = {};
     for (const k of keys) {
-      userKeys[k.provider as Provider] = k.encryptedApiKey; // keep encrypted — agent decrypts
+      let stored = k.encryptedApiKey;
+      // Upgrade legacy AES-CBC rows to AES-GCM. Best effort: on failure the agent can still read the legacy format.
+      try {
+        const { reencryptIfLegacy } = await import('./crypto');
+        const upgraded = reencryptIfLegacy(stored);
+        if (upgraded) {
+          await db.update(userApiKeys)
+            .set({ encryptedApiKey: upgraded })
+            .where(and(eq(userApiKeys.id, k.id), eq(userApiKeys.encryptedApiKey, stored)));
+          stored = upgraded;
+        }
+      } catch (err) {
+        console.error('[resolve-compile-model] failed to re-encrypt legacy API key:', err);
+      }
+      userKeys[k.provider as Provider] = stored; // keep encrypted — agent decrypts
     }
 
     const { generation, validation } = resolveModelPair(userId, preferredModel, preferredFastModel, userKeys);

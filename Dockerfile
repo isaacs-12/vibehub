@@ -1,5 +1,5 @@
 # ─── Stage 1: Build ───────────────────────────────────────────────────────────
-FROM golang:1.22-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 WORKDIR /app
 
@@ -10,7 +10,7 @@ COPY packages/cli/ .
 RUN go build -o /vibe -ldflags="-s -w" .
 
 # ─── Stage 2: Runtime ─────────────────────────────────────────────────────────
-FROM alpine:3.20
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates git
 

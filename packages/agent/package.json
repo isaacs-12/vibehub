@@ -14,6 +14,6 @@
     "@google/generative-ai": "^0.24.1"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   }
 }

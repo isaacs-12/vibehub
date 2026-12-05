@@ -1,6 +1,6 @@
 module github.com/vibehub/cli
 
-go 1.23
+go 1.26.0
 
 require (
 	github.com/aws/aws-sdk-go-v2 v1.30.1

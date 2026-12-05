@@ -133,6 +133,20 @@ jobs:
       - name: Run web tests
         run: npm test --workspace=packages/web --if-present
 
+  # ── 3b. Agent tests (node:test, no deps) ─────────────────────────────────
+  agent-tests:
+    name: Agent Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run agent tests
+        run: npm test --prefix packages/agent
+
   # ── 4. PR comment with Vibe report ───────────────────────────────────────
   comment-report:
     name: PR Report

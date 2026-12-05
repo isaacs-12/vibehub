@@ -12,7 +12,7 @@
  * Required env vars:
  *   VIBEHUB_API_URL   — base URL of the web backend (e.g. https://vibehub.app)
  *   AGENT_SECRET      — must match AGENT_SECRET on the web backend (optional in dev)
- *   AUTH_SECRET        — shared secret for decrypting user API keys (must match web backend)
+ *   AUTH_SECRET        — shared secret for decrypting user API keys (must match web backend; required when NODE_ENV=production)
  *
  * Optional env vars (fallback when job has no model config):
  *   AGENT_MODEL       — default generation model (default: claude-sonnet-4-6)
@@ -22,7 +22,7 @@
  */
 
 import http from 'node:http';
-import crypto from 'node:crypto';
+import { decryptApiKey } from './crypto.ts';
 import { runCompileJob, runIdeateAndCompile, type CompileEvent, type ModelConfig } from './agent.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -149,21 +149,6 @@ async function pollOnce() {
       body: JSON.stringify({ status: 'failed', prId: job.prId, error: msg }),
     });
   }
-}
-
-/**
- * Decrypt a user API key that was encrypted by the web backend using AES-256-CBC.
- * Uses the same AUTH_SECRET as the web backend.
- */
-function decryptApiKey(encrypted: string): string {
-  const secret = process.env.AUTH_SECRET || 'dev-secret-do-not-use-in-prod';
-  const key = crypto.createHash('sha256').update(secret).digest();
-  const [ivHex, encHex] = encrypted.split(':');
-  const iv = Buffer.from(ivHex, 'hex');
-  const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
-  let decrypted = decipher.update(encHex, 'hex', 'utf8');
-  decrypted += decipher.final('utf8');
-  return decrypted;
 }
 
 const JOB_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes — must match web backend
